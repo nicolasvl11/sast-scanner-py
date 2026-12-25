@@ -87,6 +87,9 @@ python cli.py unified \
   --format html --output appsec-report.html
 ```
 
+The IDOR probe logs in as the user `alice` and reads the password from the `DAST_PASSWORD`
+environment variable. Without it, that probe is skipped and a warning is printed.
+
 Each finding carries a computed CVSS v3.1 base score (via `scanner/core/cvss.py`, a from-scratch
 implementation of the official base-score equations) and its OWASP 2021 category. The DAST
 probes use real black-box techniques: boolean/time-based injection, canary reflection,

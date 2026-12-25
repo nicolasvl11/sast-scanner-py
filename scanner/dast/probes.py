@@ -8,10 +8,15 @@ depend only on `client.request(...)`, so tests drive them with a fake client.
 """
 import base64
 import json
+import os
 from typing import List, Optional
 
 from ..core.findings import UnifiedFinding
 from .client import HttpClient
+
+
+class ProbeSkipped(Exception):
+    """Raised when a probe cannot run because its configuration is missing."""
 
 
 def _b64url(raw: bytes) -> str:
@@ -119,10 +124,13 @@ class IdorProbe(Probe):
     id, name, cwe = "DAST-IDOR", "Insecure Direct Object Reference", "CWE-639"
     remediation = "Enforce object-level authorization: verify the caller owns (or may access) the object."
 
-    def __init__(self, username="alice", password="alice123", max_id=8):
-        self.username, self.password, self.max_id = username, password, max_id
+    def __init__(self, username="alice", password=None, max_id=8):
+        self.username, self.max_id = username, max_id
+        self.password = password or os.environ.get("DAST_PASSWORD")
 
     def run(self, client):
+        if not self.password:
+            raise ProbeSkipped("set DAST_PASSWORD to run this probe")
         auth = {"Authorization": HttpClient.basic_auth(self.username, self.password)}
         for note_id in range(1, self.max_id + 1):
             path = f"/notes/{note_id}"

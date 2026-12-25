@@ -5,6 +5,7 @@ the live BugVault behaviour.
 """
 from scanner.dast.client import Response
 from scanner.dast import probes
+from scanner.dast.runner import run_dast
 
 
 class FakeClient:
@@ -76,21 +77,35 @@ def test_idor_vulnerable():
         if p == "/notes/3":
             return resp(text="By <span>bob</span> · <span>PRIVATE</span>")
         return resp(status=404)
-    findings = probes.IdorProbe().run(FakeClient(h))
+    findings = probes.IdorProbe(password="test-only").run(FakeClient(h))
     assert len(findings) == 1 and findings[0].cwe == "CWE-639"
 
 
 def test_idor_secure_forbidden():
     def h(m, p, *_):
         return resp(status=403)
-    assert probes.IdorProbe().run(FakeClient(h)) == []
+    assert probes.IdorProbe(password="test-only").run(FakeClient(h)) == []
 
 
 def test_idor_ignores_own_private_note():
     def h(m, p, *_):
         return resp(text="By <span>alice</span> · <span>PRIVATE</span>")
     # alice owns it -> not an IDOR
-    assert probes.IdorProbe().run(FakeClient(h)) == []
+    assert probes.IdorProbe(password="test-only").run(FakeClient(h)) == []
+
+
+def test_idor_skipped_with_warning_without_password(monkeypatch, capsys):
+    monkeypatch.delenv("DAST_PASSWORD", raising=False)
+    assert run_dast("http://target", probes=[probes.IdorProbe()]) == []
+    err = capsys.readouterr().err
+    assert "[skipped] DAST-IDOR" in err and "DAST_PASSWORD" in err
+
+
+def test_idor_reads_password_from_environment(monkeypatch):
+    monkeypatch.setenv("DAST_PASSWORD", "from-env")
+    client = FakeClient(lambda *_: resp(status=403))
+    probes.IdorProbe().run(client)
+    assert client.calls[0][2] == {"Authorization": probes.HttpClient.basic_auth("alice", "from-env")}
 
 
 # --- V5 XSS ------------------------------------------------------------------
