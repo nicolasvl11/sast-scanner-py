@@ -3,7 +3,7 @@ from .base import Rule, Severity, Language
 DANGEROUS_FUNCTIONS_RULES = [
     Rule(
         id="CMD-001",
-        name="OS Command Injection via Runtime.exec (Java)",
+        name="OS Command Injection via Runtime.exec or ProcessBuilder (Java)",
         severity=Severity.CRITICAL,
         cwe="CWE-78",
         description="Runtime.exec() called with dynamic input enables command injection. Attacker can execute arbitrary OS commands.",
@@ -11,6 +11,8 @@ DANGEROUS_FUNCTIONS_RULES = [
         patterns=[
             r'Runtime\.getRuntime\(\)\.exec\s*\(',
             r'new\s+ProcessBuilder\s*\([^)]*\+',
+            # a shell running a command that is not a fixed string: ("sh", "-c", command)
+            r'new\s+ProcessBuilder\s*\([^)]*"(-c|/c)"\s*,\s*[^\s"]',
         ],
         languages=[Language.JAVA],
     ),

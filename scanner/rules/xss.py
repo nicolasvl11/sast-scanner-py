@@ -17,15 +17,15 @@ XSS_RULES = [
     ),
     Rule(
         id="XSS-002",
-        name="Unescaped Thymeleaf Output (Java)",
+        name="Unescaped Thymeleaf Output",
         severity=Severity.HIGH,
         cwe="CWE-79",
         description="th:utext renders raw HTML — any user-controlled value becomes an XSS vector. th:text auto-escapes; th:utext does not.",
         remediation="Replace th:utext with th:text for user-controlled data. Only use th:utext for trusted, server-controlled content.",
         patterns=[
-            r'th:utext\s*=',
+            r'th:utext\s*=\s*["\']',
         ],
-        languages=[Language.JAVA],
+        languages=[Language.JAVA, Language.HTML],
     ),
     Rule(
         id="XSS-003",
@@ -77,6 +77,6 @@ XSS_RULES = [
         patterns=[
             r'\{\{[^}]*\|\s*safe\s*\}\}',
         ],
-        languages=[Language.PYTHON],
+        languages=[Language.PYTHON, Language.HTML],
     ),
 ]

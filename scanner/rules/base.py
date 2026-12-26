@@ -13,6 +13,8 @@ class Severity(str, Enum):
 class Language(str, Enum):
     JAVA = "java"
     PYTHON = "python"
+    HTML = "html"
+    CONFIG = "config"
     ANY = "any"
 
 
