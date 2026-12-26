@@ -211,7 +211,7 @@ The scanner exits with code `1` if any CRITICAL or HIGH findings are detected â€
     python cli.py ./src --format json --output sast-report.json --severity HIGH
 
 - name: Upload SAST Report
-  uses: actions/upload-artifact@v4
+  uses: actions/upload-artifact@v7
   with:
     name: sast-report
     path: sast-report.json
