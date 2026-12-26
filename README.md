@@ -2,12 +2,12 @@
 
 [![SAST Scan](https://github.com/nicolasvl11/sast-scanner-py/actions/workflows/sast.yml/badge.svg)](https://github.com/nicolasvl11/sast-scanner-py/actions/workflows/sast.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Rules](https://img.shields.io/badge/rules-25-critical?color=dc2626)
-![Languages](https://img.shields.io/badge/languages-Java%20%7C%20Python-orange)
+![Rules](https://img.shields.io/badge/rules-29-critical?color=dc2626)
+![Languages](https://img.shields.io/badge/scans-Java%20%7C%20Python%20%7C%20HTML%20%7C%20config-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-A lightweight application security scanner combining **SAST** (static analysis of Java/Python
-source) and **DAST** (dynamic black-box probing of a running app), with unified CVSS v3.1
+A lightweight application security scanner combining **SAST** (static analysis of Java and Python
+source, HTML templates and configuration files) and **DAST** (dynamic black-box probing of a running app), with unified CVSS v3.1
 scoring and OWASP Top 10 mapping. Zero external dependencies — pure Python standard library.
 
 Findings appear inline in GitHub PRs via [GitHub Code Scanning](https://docs.github.com/en/code-security/code-scanning) (SARIF output).
@@ -27,12 +27,12 @@ Findings appear inline in GitHub PRs via [GitHub Code Scanning](https://docs.git
 | Category | Rules | CWE |
 |---|---|---|
 | SQL Injection | String concatenation, f-strings, ORM bypass | CWE-89 |
-| Hardcoded Secrets | Passwords, API keys, AWS credentials, JWT secrets, private keys | CWE-798, CWE-321 |
-| Command Injection | `Runtime.exec`, `subprocess(shell=True)`, `os.system` | CWE-78 |
+| Hardcoded Secrets | Passwords, API keys, AWS credentials, JWT secrets, private keys, plain values in `.yml` and `.properties` | CWE-798, CWE-321 |
+| Command Injection | `Runtime.exec`, `ProcessBuilder` running a shell, `subprocess(shell=True)`, `os.system` | CWE-78 |
 | Code Injection | `eval()`, `exec()`, `ScriptEngine.eval` | CWE-94 |
 | Unsafe Deserialization | `ObjectInputStream`, `pickle.loads`, `yaml.load`, XStream | CWE-502 |
 | Path Traversal | `new File(userInput)`, `open(request.args...)`, unsafe uploads | CWE-22 |
-| XSS | `response.getWriter().write(+)`, `Markup(request.)`, `render_template_string`, `\|safe` | CWE-79 |
+| XSS | `response.getWriter().write(+)`, `Markup(request.)`, `render_template_string`, `th:utext` and `\|safe` in templates | CWE-79 |
 
 Findings are sorted by severity: **CRITICAL → HIGH → MEDIUM → LOW**
 
@@ -49,7 +49,7 @@ sast-scan ./my-project --format html --output report.html
 ### Option B — clone and run
 ```bash
 # Clone and install
-git clone https://github.com/YOUR_USERNAME/sast-scanner-py
+git clone https://github.com/nicolasvl11/sast-scanner-py
 cd sast-scanner-py
 pip install -r requirements.txt
 
@@ -89,6 +89,20 @@ python cli.py unified \
 
 The IDOR probe logs in as the user `alice` and reads the password from the `DAST_PASSWORD`
 environment variable. Without it, that probe is skipped and a warning is printed.
+
+### When a probe does not run
+
+A scan that could not finish is not a clean scan. The JSON report lists every probe with its
+status (`found`, `ok`, `skipped` or `error`) and sets `complete` to `false` if any of them did
+not run. `dast` and `unified` use these exit codes:
+
+| Code | Meaning |
+|---|---|
+| `0` | No critical or high findings, and no probe failed |
+| `1` | At least one critical or high finding |
+| `2` | At least one probe failed, for example because the target is down |
+
+A skipped probe does not change the exit code, so check `complete` in a pipeline.
 
 Each finding carries a computed CVSS v3.1 base score (via `scanner/core/cvss.py`, a from-scratch
 implementation of the official base-score equations) and its OWASP 2021 category. The DAST
@@ -166,7 +180,9 @@ sast-scanner-py/
     ├── test_rules.py           # SAST rule coverage
     ├── test_cvss.py            # CVSS calculator vs official scores
     ├── test_findings.py        # UnifiedFinding adapter/scoring
-    └── test_dast_probes.py     # DAST probes (fake-client, vulnerable + secure)
+    ├── test_dast_probes.py     # DAST probes (fake-client, vulnerable + secure)
+    ├── test_scan_status.py     # Failed and skipped probes are reported
+    └── test_templates_and_config.py # ProcessBuilder, HTML templates and config files
 ```
 
 Each rule is a simple dataclass with: ID, name, severity, CWE reference, description, remediation, and regex patterns. Adding a new rule is as simple as adding to the list in the relevant file.
@@ -229,6 +245,7 @@ Rule(
 
 - Pattern-based (regex), not AST-based — may produce false positives on complex expressions
 - Does not perform data-flow analysis (taint tracking)
+- Looks at one line at a time, so a call split over several lines can be missed
 - Designed for Java and Python; other languages require new parser mappings
 
 ---

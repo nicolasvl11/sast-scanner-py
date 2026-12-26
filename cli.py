@@ -105,18 +105,22 @@ def _emit(fmt: str, findings, target: str, output: str | None) -> int:
 
 # --- unified (SAST + DAST) emission -----------------------------------------
 
-def _emit_unified(fmt: str, findings, target: str, output: str | None) -> int:
+def _emit_unified(fmt: str, findings, target: str, output: str | None, probes) -> int:
+    """Exit code: 2 if a probe failed, 1 if there are critical or high findings, 0 otherwise."""
     from scanner.core import report
     if fmt == "console":
-        return report.print_console(findings, target)
-    if fmt == "json":
-        content = report.to_json(findings, target)
+        report.print_console(findings, target, probes)
+    elif fmt == "json":
+        content = report.to_json(findings, target, probes)
         if output:
             _write_file_report(content, output, "JSON report", findings)
         else:
             print(content)
     elif fmt == "html":
-        _write_file_report(report.to_html(findings, target), output or "appsec-report.html", "HTML report", findings)
+        _write_file_report(report.to_html(findings, target, probes), output or "appsec-report.html", "HTML report", findings)
+    if any(p.status == "error" for p in probes):
+        print("Scan incomplete: at least one probe failed.", file=sys.stderr)
+        return 2
     crit_high = sum(1 for f in findings if f.cvss_severity in ("CRITICAL", "HIGH"))
     return 1 if crit_high else 0
 
@@ -148,7 +152,7 @@ def cmd_sast(argv) -> int:
 
 
 def cmd_dast(argv) -> int:
-    from scanner.dast.runner import run_dast
+    from scanner.dast.runner import run_probes
     parser = argparse.ArgumentParser(prog="cli.py dast", description="DAST scan of a running target")
     parser.add_argument("url", help="Base URL of the running application (e.g. http://localhost:8080)")
     parser.add_argument("--format", choices=["console", "json", "html"], default="console")
@@ -156,13 +160,13 @@ def cmd_dast(argv) -> int:
     parser.add_argument("--timeout", type=float, default=15.0)
     args = parser.parse_args(argv)
 
-    findings = run_dast(args.url, timeout=args.timeout, verbose=(args.format == "console"))
-    return _emit_unified(args.format, findings, args.url, args.output)
+    findings, probes = run_probes(args.url, timeout=args.timeout, verbose=(args.format == "console"))
+    return _emit_unified(args.format, findings, args.url, args.output, probes)
 
 
 def cmd_unified(argv) -> int:
     from scanner.core.findings import UnifiedFinding
-    from scanner.dast.runner import run_dast
+    from scanner.dast.runner import run_probes
     parser = argparse.ArgumentParser(prog="cli.py unified", description="Combined SAST + DAST scan")
     parser.add_argument("--sast-path", required=True, help="Source directory for SAST")
     parser.add_argument("--dast-url", required=True, help="Base URL for DAST")
@@ -177,10 +181,10 @@ def cmd_unified(argv) -> int:
         return 2
 
     sast = [UnifiedFinding.from_sast(f) for f in _run_sast(args.sast_path, args.exclude)]
-    dast = run_dast(args.dast_url, timeout=args.timeout, verbose=(args.format == "console"))
+    dast, probes = run_probes(args.dast_url, timeout=args.timeout, verbose=(args.format == "console"))
     findings = sast + dast
     target = f"{args.sast_path} + {args.dast_url}"
-    return _emit_unified(args.format, findings, target, args.output)
+    return _emit_unified(args.format, findings, target, args.output, probes)
 
 
 def main():

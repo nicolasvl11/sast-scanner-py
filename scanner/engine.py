@@ -9,6 +9,10 @@ from .rules.base import Finding, Language, Rule, Severity
 EXTENSION_TO_LANGUAGE = {
     ".java": Language.JAVA,
     ".py": Language.PYTHON,
+    ".html": Language.HTML,
+    ".yml": Language.CONFIG,
+    ".yaml": Language.CONFIG,
+    ".properties": Language.CONFIG,
 }
 
 SEVERITY_ORDER = {
