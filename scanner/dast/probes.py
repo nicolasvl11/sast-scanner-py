@@ -135,6 +135,8 @@ class IdorProbe(Probe):
         for note_id in range(1, self.max_id + 1):
             path = f"/notes/{note_id}"
             r = client.request("GET", path, headers=auth)
+            if r.status == 401:
+                raise RuntimeError(f"login as {self.username} was rejected, check DAST_PASSWORD")
             body = r.text
             # a PRIVATE note the authenticated user does NOT own, yet can read
             if r.status == 200 and ">PRIVATE<" in body and f">{self.username}<" not in body:
